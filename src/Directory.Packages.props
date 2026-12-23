@@ -1,0 +1,12 @@
+<Project>
+	<PropertyGroup>
+		<ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageVersion Include="Markdig" Version="1.6.0" />
+		<PackageVersion Include="Menees.Analyzers" Version="4.0.2" />
+		<PackageVersion Include="Menees.Windows.Forms" Version="6.0.1" />
+		<PackageVersion Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+	</ItemGroup>
+</Project>

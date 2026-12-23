@@ -1,0 +1,26 @@
+<Project>
+	<PropertyGroup>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<NeutralLanguage>en-US</NeutralLanguage>
+		<SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+		<Authors>Bill Menees</Authors>
+		<Version>1.0.0</Version>
+		<Features>runtime-async=on</Features>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+		<BuildTime Condition="'$(BuildTime)' == ''">$([System.DateTime]::UtcNow.ToString(`yyyy-MM-dd 00:00:00Z`))</BuildTime>
+	</PropertyGroup>
+
+	<PropertyGroup Condition="'$(Configuration)' != 'Debug'">
+		<BuildTime Condition="'$(BuildTime)' == ''">$([System.DateTime]::UtcNow.ToString(`yyyy-MM-dd HH:mm:ssZ`))</BuildTime>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<AssemblyMetadata Include="BuildTime" Value="$(BuildTime)" />
+		<PackageReference Include="Menees.Analyzers" PrivateAssets="all" IncludeAssets="analyzers;build;buildtransitive" />
+	</ItemGroup>
+</Project>

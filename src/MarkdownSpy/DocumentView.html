@@ -1,0 +1,782 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta http-equiv="Content-Security-Policy"
+		content="default-src 'none'; img-src * data: blob: file:; style-src 'unsafe-inline';
+			script-src 'nonce-{{NONCE}}' https://cdn.jsdelivr.net; base-uri https://markdown.example; form-action 'none'">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<base id="document-base">
+	<title>Markdown Spy</title>
+	<style>
+		:root {
+			color-scheme: light dark;
+			--canvas: light-dark(#fff, #0d1117);
+			--text: light-dark(#1f2328, #e6edf3);
+			--muted: light-dark(#59636e, #9198a1);
+			--border: light-dark(#d1d9e0, #3d444d);
+			--subtle: light-dark(#f6f8fa, #151b23);
+			--link: light-dark(#0969da, #4493f8);
+			--code: light-dark(#818b981f, #656c7633);
+			--gutter: clamp(16px, 4vw, 40px);
+			--sidebar: 0px;
+			--splitter: 0px;
+			overflow-anchor: none;
+		}
+
+		:root[data-theme="light"] { color-scheme: light; }
+		:root[data-theme="dark"] { color-scheme: dark; }
+		:root[data-contents] {
+			--sidebar: clamp(min(120px, 25vw), var(--contents-width, min(15rem, 32vw)), 60vw);
+			--splitter: 8px;
+		}
+
+		body {
+			display: grid;
+			grid-template-columns: var(--sidebar) var(--splitter) minmax(0, 1fr);
+			min-height: 100vh;
+			margin: 0;
+			background: var(--canvas);
+			color: var(--text);
+			font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+		}
+
+		main { grid-column: 3; padding: var(--gutter); overflow-wrap: break-word; }
+		main figure { margin: 0 0 16px; }
+		main > :not(table) { max-inline-size: 980px; margin-inline: auto; }
+		main > :first-child { margin-block-start: 0; }
+		main > :last-child { margin-block-end: 0; }
+		main h1, main h2, main h3, main h4, main h5, main h6 {
+			margin-block: 24px 16px;
+			font-weight: 600;
+			line-height: 1.25;
+			scroll-margin-top: 16px;
+		}
+
+		main h1 { font-size: 2em; }
+		main h2 { font-size: 1.5em; }
+		main h3 { font-size: 1.25em; }
+		main h5 { font-size: .875em; }
+		main h6 { font-size: .85em; color: var(--muted); }
+		main h1, main h2 { padding-bottom: .3em; border-bottom: 1px solid var(--border); }
+		main p, main ul, main ol, main dl, main blockquote, main pre, main table { margin-block: 0 16px; }
+		main ul, main ol { padding-inline-start: 2em; }
+		main li + li { margin-top: .25em; }
+		main li > :is(ul, ol) { margin-bottom: 0; }
+		main blockquote { padding-inline: 1em; border-inline-start: .25em solid var(--border); color: var(--muted); }
+		main blockquote > :last-child { margin-bottom: 0; }
+		main .markdown-alert {
+			box-sizing: border-box;
+			margin-block: 0 16px;
+			padding: 8px 16px;
+			border-inline-start: .25em solid var(--alert-accent, var(--border));
+		}
+
+		main .markdown-alert-note { --alert-accent: light-dark(#0969da, #4493f8); }
+		main .markdown-alert-tip { --alert-accent: light-dark(#1a7f37, #3fb950); }
+		main .markdown-alert-important { --alert-accent: light-dark(#8250df, #ab7df8); }
+		main .markdown-alert-warning { --alert-accent: light-dark(#9a6700, #d29922); }
+		main .markdown-alert-caution { --alert-accent: light-dark(#cf222e, #f85149); }
+		main .markdown-alert > .markdown-alert-title { margin-block-end: 4px; font-weight: 600; color: var(--alert-accent, var(--text)); }
+		main .markdown-alert-title > svg { fill: currentColor; margin-inline-end: .5em; vertical-align: -.125em; }
+		main .markdown-alert > :last-child { margin-block-end: 0; }
+		main nav.toc {
+			box-sizing: border-box;
+			margin-block: 0 16px;
+			padding: 12px 16px;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			background: var(--subtle);
+		}
+
+		main nav.toc > :is(ul, ol) { margin-block: 0; }
+		main dd { margin-inline-start: 2em; }
+		main hr { border: 0; height: .25em; background: var(--border); margin-block: 24px; }
+		a { color: var(--link); text-decoration: none; }
+		a:hover { text-decoration: underline; }
+		main img { max-inline-size: 100%; height: auto; vertical-align: middle; }
+		main code, main pre, main kbd, main samp { font-family: Consolas, "Cascadia Mono", monospace; }
+		main code, main kbd { padding: .2em .4em; border-radius: 6px; background: var(--code); font-size: .875em; }
+		main pre { box-sizing: border-box; overflow: auto; padding: 16px; border-radius: 6px; background: var(--subtle); }
+		main pre code { padding: 0; background: none; }
+		main .code-block { position: relative; margin-block: 0 16px; }
+		main .code-block > pre { margin-block: 0; }
+		main .code-block:has(> pre[hidden]) { display: none; }
+		main .copy-code {
+			position: absolute;
+			inset-block-start: 6px;
+			inset-inline-end: 6px;
+			display: grid;
+			place-items: center;
+			inline-size: 32px;
+			block-size: 32px;
+			border: 1px solid var(--border);
+			border-radius: 6px;
+			padding: 0;
+			background: var(--subtle);
+			color: var(--text);
+			cursor: pointer;
+		}
+
+		main .copy-code > svg { fill: currentColor; }
+		main .copy-code[data-copy-result="success"] { color: light-dark(#1a7f37, #3fb950); }
+		main .copy-code[data-copy-result="failure"] { color: light-dark(#cf222e, #f85149); }
+		main .copy-code:hover { background: var(--canvas); }
+		main .copy-code:focus-visible { outline: 2px solid var(--link); outline-offset: 1px; }
+		@media (hover: hover) {
+			main .code-block:not(:hover) > .copy-code:not(:focus-visible, [data-copy-id]) { opacity: 0; }
+		}
+
+		main .hljs :is(.hljs-comment, .hljs-quote) { color: var(--muted); }
+		main .hljs :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-template-tag) { color: light-dark(#cf222e, #ff7b72); }
+		main .hljs :is(.hljs-string, .hljs-regexp, .hljs-meta .hljs-string) { color: light-dark(#0a3069, #a5d6ff); }
+		main .hljs :is(.hljs-literal, .hljs-number, .hljs-symbol, .hljs-variable, .hljs-template-variable) { color: light-dark(#0550ae, #79c0ff); }
+		main .hljs :is(.hljs-title, .hljs-type, .hljs-built_in, .hljs-params .hljs-title) { color: light-dark(#6639ba, #d2a8ff); }
+		main .hljs :is(.hljs-attr, .hljs-attribute, .hljs-property, .hljs-name, .hljs-selector-class, .hljs-selector-id, .hljs-meta) {
+			color: light-dark(#116329, #7ee787);
+		}
+
+		main .hljs .hljs-addition { color: light-dark(#116329, #aff5b4); background: light-dark(#dafbe1, #033a16); }
+		main .hljs .hljs-deletion { color: light-dark(#82071e, #ffdcd7); background: light-dark(#ffebe9, #67060c); }
+		main table {
+			inline-size: max-content;
+			max-inline-size: calc(100vw - var(--sidebar) - var(--splitter) - 2 * var(--gutter));
+			border-collapse: collapse;
+			overflow-wrap: normal;
+		}
+
+		main > table { margin-inline: auto; }
+		main :is(td, th) { padding: 6px 13px; border: 1px solid var(--border); }
+		main tr:nth-child(even) { background: var(--subtle); }
+		main figure img { display: block; margin-inline: auto; }
+		input[type="checkbox"] { margin-inline-end: .4em; }
+
+		#contents {
+			grid-column: 1;
+			grid-row: 1;
+			position: sticky;
+			top: 0;
+			box-sizing: border-box;
+			height: 100vh;
+			min-width: 0;
+			overflow: auto;
+			padding: var(--gutter) 12px 16px;
+			background: var(--subtle);
+			font-size: .875rem;
+		}
+
+		#contents a { display: block; padding-block: 3px; overflow-wrap: anywhere; }
+		#contents-splitter {
+			grid-column: 2;
+			grid-row: 1;
+			position: sticky;
+			top: 0;
+			height: 100vh;
+			cursor: col-resize;
+			touch-action: none;
+			background: linear-gradient(to right, var(--subtle) 0 3px, var(--border) 3px 4px, transparent 4px);
+		}
+
+		#contents-splitter:is(:hover, :focus-visible), :root[data-resizing-contents] #contents-splitter {
+			background: var(--border);
+		}
+
+		:root[data-resizing-contents] :is(body, a) { cursor: col-resize; user-select: none; }
+		#diagram-workspace { position: fixed; inset: 0; visibility: hidden; pointer-events: none; }
+		#copy-status { position: fixed; inset: 0 auto auto 0; inline-size: 1px; block-size: 1px; clip-path: inset(50%); overflow: hidden; }
+		#link-preview {
+			position: fixed;
+			inset: auto auto 0 0;
+			z-index: 100;
+			box-sizing: border-box;
+			max-width: 100%;
+			padding: 3px 9px;
+			border: 1px solid var(--border);
+			border-radius: 0 6px 0 0;
+			background: var(--subtle);
+			color: var(--text);
+			font-size: .75rem;
+			white-space: nowrap;
+			text-overflow: ellipsis;
+			overflow: hidden;
+			pointer-events: none;
+		}
+	</style>
+</head>
+<body>
+	<nav id="contents" aria-label="Table of contents" hidden></nav>
+	<div id="contents-splitter" role="separator" aria-label="Resize table of contents" aria-orientation="vertical"
+		aria-controls="contents" title="Double-click to reset width" tabindex="0" hidden></div>
+	<main id="document"></main>
+	<div id="diagram-workspace" aria-hidden="true"></div>
+	<div id="link-preview" hidden aria-hidden="true"></div>
+	<div id="copy-status" role="status"></div>
+	<script id="copy-script" nonce="{{NONCE}}">
+		(() => {
+			"use strict";
+			const svgNamespace = "http://www.w3.org/2000/svg";
+			const copyLabel = "Copy code";
+			const copyIconPaths = [
+				"M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25" +
+					"v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25Z",
+				"M5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25" +
+					"Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z",
+			];
+			const checkIconPath = "M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042" +
+				".751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z";
+
+			function createIcon(...paths) {
+				const icon = document.createElementNS(svgNamespace, "svg");
+				icon.setAttribute("viewBox", "0 0 16 16");
+				icon.setAttribute("width", "16");
+				icon.setAttribute("height", "16");
+				icon.setAttribute("aria-hidden", "true");
+				for (const data of paths) {
+					const path = document.createElementNS(svgNamespace, "path");
+					path.setAttribute("d", data);
+					icon.append(path);
+				}
+				return icon;
+			}
+
+			function resetCopyButton(button) {
+				delete button.dataset.copyResult;
+				button.title = copyLabel;
+				button.replaceChildren(createIcon(...copyIconPaths));
+			}
+
+			function createControls(content, status, requestCopy) {
+				let copyNumber = 0;
+
+				function addButtons(fragment) {
+					for (const pre of fragment.querySelectorAll("pre[data-fenced-code], pre:has(> code[data-fenced-code])")) {
+						const source = pre.querySelector(":scope > code") ?? pre;
+						if (!source.textContent) continue;
+						const block = document.createElement("div");
+						block.className = "code-block";
+						const button = document.createElement("button");
+						button.type = "button";
+						button.className = "copy-code";
+						button.setAttribute("aria-label", copyLabel);
+						resetCopyButton(button);
+						button.addEventListener("click", event => {
+							if (!event.isTrusted) return;
+							const copyId = ++copyNumber;
+							button.dataset.copyId = copyId;
+							if (button.dataset.copyResult) resetCopyButton(button);
+							status.textContent = "";
+							requestCopy(copyId, source.textContent);
+						});
+						pre.replaceWith(block);
+						block.append(pre, button);
+					}
+				}
+
+				function showResult(copyId, copied) {
+					const button = content.querySelector(`button.copy-code[data-copy-id="${copyId}"]`);
+					if (!button) return;
+					button.dataset.copyResult = copied ? "success" : "failure";
+					button.title = copied ? "Copied!" : "Copy failed. Try again.";
+					status.textContent = button.title;
+					if (copied) button.replaceChildren(createIcon(checkIconPath));
+					setTimeout(() => {
+						if (Number(button.dataset.copyId) !== copyId) return;
+						delete button.dataset.copyId;
+						resetCopyButton(button);
+					}, 1800);
+				}
+
+				return { addButtons, showResult };
+			}
+
+			async function writeBrowserClipboard(text) {
+				try {
+					if (navigator.clipboard) {
+						await navigator.clipboard.writeText(text);
+						return true;
+					}
+				} catch { /* Try the selection-based clipboard command for local files. */ }
+
+				const focused = document.activeElement;
+				const selection = window.getSelection();
+				const ranges = Array.from({ length: selection.rangeCount }, (_, index) => selection.getRangeAt(index));
+				const field = document.createElement("textarea");
+				field.value = text;
+				field.readOnly = true;
+				field.style.cssText = "position:fixed;inset:0 auto auto 0;opacity:0;pointer-events:none";
+				document.body.append(field);
+				try {
+					field.select();
+					return document.execCommand("copy");
+				} catch {
+					return false;
+				} finally {
+					field.remove();
+					focused?.focus?.({ preventScroll: true });
+					selection.removeAllRanges();
+					for (const range of ranges) selection.addRange(range);
+				}
+			}
+
+			if (document.currentScript.hasAttribute("data-standalone")) {
+				const content = document.querySelector("body > main");
+				const status = document.querySelector("body > #copy-status");
+				const controls = createControls(content, status, async (copyId, text) => {
+					controls.showResult(copyId, await writeBrowserClipboard(text));
+				});
+				controls.addButtons(content);
+			} else window.markdownSpyCodeCopy = { createControls, createIcon, svgNamespace };
+		})();
+	</script>
+	<script nonce="{{NONCE}}" type="module">
+		const content = document.querySelector("#document");
+		const base = document.querySelector("#document-base");
+		const contents = document.querySelector("#contents");
+		const splitter = document.querySelector("#contents-splitter");
+		const workspace = document.querySelector("#diagram-workspace");
+		const linkPreview = document.querySelector("#link-preview");
+		const copyStatus = document.querySelector("#copy-status");
+		const copyScript = document.querySelector("#copy-script");
+		const systemDark = matchMedia("(prefers-color-scheme: dark)");
+		const root = document.documentElement;
+		const chromeWebView = window.chrome?.webview;
+		const { createControls, createIcon, svgNamespace } = window.markdownSpyCodeCopy;
+		const codeCopy = createControls(content, copyStatus, (copyId, text) => {
+			chromeWebView?.postMessage({ copyId, text, viewId: Number(root.dataset.viewId) });
+		});
+		const nonce = document.querySelector("script[nonce]").nonce;
+		const diagramCache = new Map();
+		let highlighter;
+		let codeHighlighting;
+		let diagrams = [];
+		let mermaidModule;
+		let mermaidTheme;
+		let renderQueue = Promise.resolve();
+		let diagramNumber = 0;
+		let showContents = false;
+		let contentsDrag;
+		let localRoot;
+		let localFile;
+
+		const tags = new Set((
+			"a abbr b bdi bdo blockquote br caption cite code col colgroup dd del details div dl dt em figcaption figure " +
+			"h1 h2 h3 h4 h5 h6 hr i img input ins kbd li mark nav ol p pre q rp rt ruby s samp section small span strong sub summary " +
+			"sup table tbody td tfoot th thead time tr u ul var wbr"
+		).split(" "));
+		const attributes = new Set((
+			"abbr align alt checked class colspan data-fenced-code datetime dir disabled height href id lang loading open role rowspan scope span " +
+			"src srcset start style target title type width"
+		).split(" "));
+		const linkProtocols = new Set(["http:", "https:", "mailto:", "file:"]);
+
+		function safeLink(value) {
+			try {
+				const url = new URL(value, base.href);
+				return linkProtocols.has(url.protocol) ? url.href : null;
+			} catch {
+				return null;
+			}
+		}
+
+		function keepAlertIcon(element) {
+			if (element.namespaceURI !== svgNamespace || !element.matches(".markdown-alert > p.markdown-alert-title > svg")) return false;
+			const source = element.firstElementChild;
+			if (source?.namespaceURI !== svgNamespace || source.localName !== "path") return false;
+			const data = source.getAttribute("d");
+			if (!data) return false;
+
+			// Rebuild the icon from its path data so the document contributes no other SVG attributes or children.
+			element.replaceWith(createIcon(data));
+			return true;
+		}
+
+		function inertContent(html) {
+			const template = document.createElement("template");
+			template.innerHTML = html;
+			for (const element of template.content.querySelectorAll("*")) {
+				const tag = element.localName;
+				if (element.namespaceURI !== "http://www.w3.org/1999/xhtml" || !tags.has(tag)) {
+					if (tag !== "svg" || !keepAlertIcon(element)) element.remove();
+					continue;
+				}
+
+				for (const { name, value } of Array.from(element.attributes)) {
+					if ((!attributes.has(name) && !name.startsWith("aria-")) || (name === "href" && (tag !== "a" || !safeLink(value)))) {
+						element.removeAttribute(name);
+					}
+				}
+
+				if (tag === "input") {
+					if (element.type === "checkbox") element.disabled = true;
+					else element.remove();
+				}
+			}
+			return template.content;
+		}
+
+		function scrollToAnchor(fragment) {
+			let id = fragment;
+			try { id = decodeURIComponent(fragment); } catch { /* An anchor can contain a literal percent sign. */ }
+			if (id === "") window.scrollTo(0, 0);
+			else content.querySelector("#" + CSS.escape(id))?.scrollIntoView();
+		}
+
+		function goToLocation(location) {
+			root.dataset.viewId = location.viewId;
+			if (location.position) window.scrollTo(location.position.x, location.position.y);
+			else scrollToAnchor(location.fragment ?? "");
+		}
+
+		function findLink(target) {
+			const anchor = target instanceof Element ? target.closest("a[href]") : null;
+			return anchor && (content.contains(anchor) || contents.contains(anchor)) ? anchor : null;
+		}
+
+		function resolveDocumentUrl(href) {
+			const url = URL.parse(href, base.href);
+			if (url?.origin === "https://markdown.example") {
+				return URL.parse("." + url.pathname + url.search + url.hash, localRoot)?.href;
+			}
+			return url?.href;
+		}
+
+		function showLinkPreview(anchor) {
+			let target;
+			if (anchor) {
+				const href = anchor.getAttribute("href").trim();
+				target = href.startsWith("#") ? URL.parse(href, localFile)?.href : resolveDocumentUrl(href);
+			}
+			linkPreview.textContent = target ?? "";
+			linkPreview.hidden = !target;
+		}
+
+		function activateLink(event) {
+			const anchor = findLink(event.target);
+			if (event.defaultPrevented || !anchor || ![0, 1].includes(event.button)) return;
+			const href = anchor.getAttribute("href").trim();
+			event.preventDefault();
+			const target = href.startsWith("#") ? href : safeLink(href);
+			if (target) {
+				showLinkPreview(null);
+				chromeWebView?.postMessage({ target, viewId: Number(root.dataset.viewId) });
+			}
+		}
+
+		content.addEventListener("click", activateLink);
+		content.addEventListener("auxclick", activateLink);
+		contents.addEventListener("click", activateLink);
+		document.addEventListener("pointerover", event => showLinkPreview(findLink(event.target)));
+		document.addEventListener("pointerout", event => showLinkPreview(findLink(event.relatedTarget)));
+		window.addEventListener("blur", () => showLinkPreview(null));
+
+		function updateContents() {
+			const links = document.createDocumentFragment();
+			if (showContents) {
+				const headings = Array.from(content.querySelectorAll("h1[id], h2[id], h3[id], h4[id], h5[id], h6[id]"));
+				const level = heading => Number(heading.tagName[1]);
+				const firstLevel = headings.reduce((min, heading) => Math.min(min, level(heading)), 6);
+				for (const heading of headings) {
+					const link = document.createElement("a");
+					link.href = "#" + encodeURIComponent(heading.id);
+					link.textContent = heading.textContent.trim() || heading.id;
+					link.style.paddingInlineStart = (level(heading) - firstLevel) * .65 + "rem";
+					links.append(link);
+				}
+			}
+			contents.replaceChildren(links);
+			contents.hidden = contents.childElementCount === 0;
+			splitter.hidden = contents.hidden;
+			root.toggleAttribute("data-contents", !contents.hidden);
+			if (contents.hidden && contentsDrag && splitter.hasPointerCapture(contentsDrag.pointerId)) {
+				splitter.releasePointerCapture(contentsDrag.pointerId);
+			}
+			updateSplitterValue();
+		}
+
+		function updateSplitterValue() {
+			if (splitter.hidden) return;
+			splitter.setAttribute("aria-valuemin", Math.round(Math.min(120, innerWidth * .25)));
+			splitter.setAttribute("aria-valuemax", Math.round(innerWidth * .60));
+			splitter.setAttribute("aria-valuenow", Math.round(contents.getBoundingClientRect().width));
+		}
+
+		function resizeContents(width) {
+			const clamped = Math.max(Math.min(120, innerWidth * .25), Math.min(width, innerWidth * .60));
+			root.style.setProperty("--contents-width", clamped + "px");
+			updateSplitterValue();
+		}
+
+		splitter.addEventListener("pointerdown", event => {
+			if (event.button !== 0 || contentsDrag) return;
+			splitter.setPointerCapture(event.pointerId);
+			contentsDrag = { pointerId: event.pointerId, x: event.clientX, width: contents.getBoundingClientRect().width };
+			root.setAttribute("data-resizing-contents", "");
+		});
+		splitter.addEventListener("pointermove", event => {
+			if (contentsDrag?.pointerId === event.pointerId) resizeContents(contentsDrag.width + event.clientX - contentsDrag.x);
+		});
+		splitter.addEventListener("lostpointercapture", event => {
+			if (contentsDrag?.pointerId !== event.pointerId) return;
+			contentsDrag = undefined;
+			root.removeAttribute("data-resizing-contents");
+		});
+		splitter.addEventListener("dblclick", () => {
+			root.style.removeProperty("--contents-width");
+			updateSplitterValue();
+		});
+		splitter.addEventListener("keydown", event => {
+			if (event.altKey || event.ctrlKey || event.metaKey) return;
+			const width = contents.getBoundingClientRect().width;
+			switch (event.key) {
+				case "ArrowLeft": resizeContents(width - 16); break;
+				case "ArrowRight": resizeContents(width + 16); break;
+				case "Home": resizeContents(0); break;
+				case "End": resizeContents(innerWidth); break;
+				default: return;
+			}
+			event.preventDefault();
+		});
+		window.addEventListener("resize", updateSplitterValue);
+
+		async function highlightCode() {
+			const blocks = [...content.querySelectorAll("pre > code[class*='language-']")];
+			if (!blocks.length) return;
+			highlighter ??= new Promise(resolve => {
+				const script = document.createElement("script");
+				script.nonce = nonce;
+				script.src = "{{HIGHLIGHT_SCRIPT_URL}}";
+				script.onload = () => resolve(window.hljs);
+				script.onerror = () => resolve(undefined);
+				document.head.append(script);
+			});
+			const library = await highlighter;
+			if (!library) return;
+			for (const block of blocks) {
+				const language = [...block.classList].find(name => name.startsWith("language-"))?.slice(9).toLowerCase();
+				if (!block.isConnected || !language || !library.getLanguage(language)) continue;
+				try {
+					block.innerHTML = library.highlight(block.textContent, { language, ignoreIllegals: true }).value;
+					block.classList.add("hljs");
+				} catch { /* Keep the source if highlighting fails. */ }
+			}
+		}
+
+		function findDiagrams(fragment) {
+			const result = [];
+			for (const pre of fragment.querySelectorAll("pre.mermaid, pre:has(> code.language-mermaid)")) {
+				const figure = document.createElement("figure");
+				pre.replaceWith(figure);
+				figure.append(pre);
+				result.push({ figure, pre, source: pre.textContent, preview: null });
+			}
+			return result;
+		}
+
+		function currentDiagramTheme() {
+			const theme = root.dataset.theme;
+			return theme === "dark" || (theme === "system" && systemDark.matches) ? "dark" : "default";
+		}
+
+		function loadDiagram(source, theme, key) {
+			mermaidModule ??= import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs").catch(() => null);
+			const pending = renderQueue.then(async () => {
+				try {
+					if (diagramCache.get(key) !== pending) return null;
+					const module = await mermaidModule;
+					if (!module) return null;
+					const mermaid = module.default;
+					if (mermaidTheme !== theme) {
+						mermaid.initialize({
+							startOnLoad: false,
+							securityLevel: "strict",
+							suppressErrorRendering: true,
+							htmlLabels: false,
+							theme,
+							secure: ["secure", "securityLevel", "startOnLoad", "maxTextSize", "suppressErrorRendering", "maxEdges", "theme", "htmlLabels"],
+						});
+						mermaidTheme = theme;
+					}
+					const { svg } = await mermaid.render("markdown-diagram-" + ++diagramNumber, source, workspace);
+					const parsed = new DOMParser().parseFromString(svg, "image/svg+xml");
+					const image = parsed.documentElement;
+					const dimensions = image.getAttribute("viewBox")?.trim().split(/\s+/).map(Number);
+					const result = {
+						url: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg),
+						width: dimensions?.[2],
+						height: dimensions?.[3],
+						label: image.querySelector("title")?.textContent || "Mermaid diagram",
+					};
+					if (diagramCache.get(key) === pending) diagramCache.set(key, result);
+					return result;
+				} catch {
+					return null;
+				} finally {
+					workspace.replaceChildren();
+				}
+			});
+			renderQueue = pending;
+			diagramCache.set(key, pending);
+			return pending;
+		}
+
+		function showDiagram(diagram, rendered) {
+			diagram.preview?.remove();
+			const image = document.createElement("img");
+			image.alt = rendered.label;
+			if (rendered.width > 0 && rendered.height > 0) {
+				image.width = Math.ceil(rendered.width);
+				image.height = Math.ceil(rendered.height);
+			}
+			image.src = rendered.url;
+			diagram.pre.hidden = true;
+			diagram.preview = image;
+			diagram.figure.append(image);
+		}
+
+		function renderDiagrams() {
+			const theme = currentDiagramTheme();
+			for (const diagram of diagrams) {
+				const key = theme + "\0" + diagram.source;
+				const cached = diagramCache.get(key) ?? loadDiagram(diagram.source, theme, key);
+				if (cached instanceof Promise) {
+					cached.then(rendered => {
+						if (diagram.figure.isConnected && theme === currentDiagramTheme()) {
+							if (rendered) showDiagram(diagram, rendered);
+							else {
+								diagram.preview?.remove();
+								diagram.pre.hidden = false;
+							}
+						}
+					});
+				} else showDiagram(diagram, cached);
+			}
+		}
+
+		function updateDocument(message) {
+			const { baseUrl, title, html, reset, location } = message;
+			const x = reset ? 0 : window.scrollX;
+			const y = reset ? 0 : window.scrollY;
+			const sizes = new Map();
+			if (!reset) {
+				for (const image of content.querySelectorAll("img")) {
+					if (image.naturalWidth) sizes.set(image.src, [image.naturalWidth, image.naturalHeight]);
+				}
+			}
+
+			base.href = baseUrl;
+			localRoot = message.localRoot;
+			localFile = message.localFile;
+			document.title = title;
+			const rendered = inertContent(html);
+			for (const toc of rendered.querySelectorAll("nav.toc[role='doc-toc']")) toc.setAttribute("aria-label", "Table of contents");
+			for (const image of rendered.querySelectorAll("img[src]")) {
+				const size = sizes.get(URL.parse(image.getAttribute("src"), baseUrl)?.href);
+				if (size && !image.hasAttribute("width") && !image.hasAttribute("height")) {
+					image.width = size[0];
+					image.height = size[1];
+				}
+			}
+			diagrams = findDiagrams(rendered);
+			codeCopy.addButtons(rendered);
+			const sources = new Set(diagrams.map(diagram => diagram.source));
+			for (const key of diagramCache.keys()) {
+				if (!sources.has(key.slice(key.indexOf("\0") + 1))) diagramCache.delete(key);
+			}
+			renderDiagrams();
+			content.replaceChildren(rendered);
+			codeHighlighting = highlightCode();
+			updateContents();
+			showLinkPreview(null);
+			if (location) goToLocation(location);
+			else window.scrollTo(x, y);
+		}
+
+		window.markdownSpyExportHtml = async ({ viewId, markerPrefix, title, scriptNonce }) => {
+			while (Number(root.dataset.viewId) === viewId) {
+				const pending = codeHighlighting;
+				await pending;
+				if (pending === codeHighlighting) break;
+			}
+			if (Number(root.dataset.viewId) !== viewId) return null;
+
+			const page = document.implementation.createHTMLDocument(title);
+			page.documentElement.lang = root.lang;
+			page.documentElement.dataset.theme = root.dataset.theme;
+			const charset = page.createElement("meta");
+			charset.setAttribute("charset", "utf-8");
+			const policy = page.createElement("meta");
+			policy.httpEquiv = "Content-Security-Policy";
+			policy.content = "default-src 'none'; img-src * data: file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+			const viewport = page.importNode(document.querySelector("meta[name=viewport]"));
+			page.head.prepend(charset, policy, viewport);
+
+			const style = page.importNode(document.querySelector("head > style"), true);
+			style.textContent += `
+				@media print {
+					:root[data-theme] { color-scheme: light; }
+					body { display: block; min-height: 0; }
+					main { padding: 0; }
+					main table { max-inline-size: 100%; inline-size: auto; overflow-wrap: anywhere; }
+					main pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+					main .copy-code { display: none; }
+					main h1, main h2, main h3, main h4, main h5, main h6 { break-after: avoid; }
+				}
+			`;
+			page.head.append(style);
+
+			const article = page.importNode(content, true);
+			const copyButtons = article.querySelectorAll(".code-block > button.copy-code");
+			for (const button of copyButtons) {
+				button.parentElement.replaceWith(button.previousElementSibling);
+			}
+			for (const anchor of article.querySelectorAll("a[href]")) {
+				const href = anchor.getAttribute("href").trim();
+				const target = href.startsWith("#") ? href : resolveDocumentUrl(href);
+				if (target) anchor.setAttribute("href", target);
+				else anchor.removeAttribute("href");
+			}
+
+			const currentImages = content.querySelectorAll("img");
+			const localImages = [];
+			for (const [index, image] of Array.from(article.querySelectorAll("img")).entries()) {
+				const source = currentImages[index].currentSrc || image.getAttribute("src");
+				const url = source && resolveDocumentUrl(source);
+				image.removeAttribute("srcset");
+				image.removeAttribute("loading");
+				if (url?.startsWith("file:")) {
+					image.setAttribute("src", markerPrefix + localImages.length + "/");
+					localImages.push(url);
+				} else if (url && /^(https?:|data:)/.test(url)) {
+					image.setAttribute("src", url);
+				} else image.removeAttribute("src");
+			}
+			page.body.append(article);
+			if (copyButtons.length) {
+				policy.content += `; script-src 'nonce-${scriptNonce}'`;
+				const script = page.createElement("script");
+				script.textContent = copyScript.textContent;
+				script.setAttribute("nonce", scriptNonce);
+				script.setAttribute("data-standalone", "");
+				page.body.append(page.importNode(copyStatus, false), script);
+			}
+			return { html: "<!doctype html>\n" + page.documentElement.outerHTML + "\n", localImages };
+		};
+
+		root.dataset.theme = "system";
+		systemDark.addEventListener("change", () => {
+			if (root.dataset.theme === "system") renderDiagrams();
+		});
+		chromeWebView?.addEventListener("message", ({ data }) => {
+			if (typeof data.html === "string") updateDocument(data);
+			else if (typeof data.theme === "string") {
+				const previousTheme = currentDiagramTheme();
+				root.dataset.theme = data.theme.toLowerCase();
+				showContents = data.contents;
+				updateContents();
+				if (previousTheme !== currentDiagramTheme()) renderDiagrams();
+			} else if (data.location) goToLocation(data.location);
+			else if (Number.isInteger(data.copyId)) codeCopy.showResult(data.copyId, data.copied);
+		});
+	</script>
+</body>
+</html>

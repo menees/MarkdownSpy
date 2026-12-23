@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net11.0-windows</TargetFramework>
+		<OutputType>WinExe</OutputType>
+		<UseWindowsForms>true</UseWindowsForms>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+		<ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+		<ApplicationIcon>Images\MarkdownSpy.ico</ApplicationIcon>
+		<AssemblyTitle>Markdown Spy</AssemblyTitle>
+		<Product>Markdown Spy</Product>
+		<Description>A read-only Markdown viewer for Windows.</Description>
+		<GenerateAssemblyFileVersionAttribute>false</GenerateAssemblyFileVersionAttribute>
+		<GenerateAssemblyInformationalVersionAttribute>false</GenerateAssemblyInformationalVersionAttribute>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Markdig" />
+		<PackageReference Include="Menees.Windows.Forms" />
+		<PackageReference Include="Microsoft.Web.WebView2" GeneratePathProperty="true" />
+		<EmbeddedResource Include="DocumentView.html;Images\MarkdownSpy.ico;Images\*.png" />
+		<EmbeddedResource Include="ThirdParty\Highlight.js.gz" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<Compile Update="MainForm.cs;OptionsDialog.cs" SubType="Form" />
+		<Compile Update="MainForm.Designer.cs" DependentUpon="MainForm.cs" />
+		<Compile Update="OptionsDialog.Designer.cs" DependentUpon="OptionsDialog.cs" />
+		<EmbeddedResource Update="MainForm.resx" DependentUpon="MainForm.cs" />
+		<EmbeddedResource Update="OptionsDialog.resx" DependentUpon="OptionsDialog.cs" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="..\..\LICENSE;..\..\README.md" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+		<None Update="Images\MarkdownSpy.svg" TargetPath="src\MarkdownSpy\Images\MarkdownSpy.svg" CopyToPublishDirectory="PreserveNewest" />
+		<None Include="..\..\licenses\Highlight.js.txt;..\..\licenses\Markdig.txt;..\..\licenses\Menees.txt;..\..\licenses\Octicons.txt"
+			Link="licenses\%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
+		<None Include="$(PkgMicrosoft_Web_WebView2)\LICENSE.txt" Link="licenses\WebView2.txt" CopyToPublishDirectory="PreserveNewest"
+			Condition="'$(PkgMicrosoft_Web_WebView2)' != ''" />
+		<None Include="$(PkgMicrosoft_Web_WebView2)\NOTICE.txt" Link="licenses\WebView2-Notices.txt" CopyToPublishDirectory="PreserveNewest"
+			Condition="'$(PkgMicrosoft_Web_WebView2)' != ''" />
+	</ItemGroup>
+
+	<Target Name="RemoveWebView2WpfReference" BeforeTargets="ResolveAssemblyReferences">
+		<ItemGroup>
+			<Reference Remove="@(Reference)" Condition="'%(Reference.Filename)' == 'Microsoft.Web.WebView2.Wpf'" />
+		</ItemGroup>
+	</Target>
+</Project>
