@@ -42,11 +42,15 @@ export. It copies plain text and briefly shows a checkmark. Copy works in saved 
 
 ## Build and release
 
-Open [MarkdownSpy.slnx](MarkdownSpy.slnx) or run `Build.cmd` on Windows with the .NET 11 SDK. The script builds Debug and packages the Release
-build in `artifacts/MarkdownSpy-Portable-<version>-Core.zip`. Use `Build.cmd -BuildOnly` to build both configurations without creating a ZIP.
+Open [MarkdownSpy.slnx](MarkdownSpy.slnx) or run `Build.cmd` on Windows with the .NET 11 SDK to build Debug and Release.
 
-Update `Version` in [src/Directory.Build.props](src/Directory.Build.props), run `Build.cmd`, and attach the ZIP to the GitHub release.
-The Windows workflow runs the same build and packaging script for pushes and pull requests.
+To package a release, update `Version` in [src/Directory.Build.props](src/Directory.Build.props) and run the command for your shell.
+
+- Command Prompt uses `Build.cmd -build $false -publish $true`.
+- PowerShell uses `.\eng\build.ps1 -build $false -publish $true`.
+
+The publish step writes the Release output to `artifacts/Core` and creates `artifacts/MarkdownSpy-Portable-<version>-Core.zip` beside it.
+Attach the ZIP to the GitHub release. The Windows workflow runs both the build and publish steps on pushes and pull requests.
 
 ## Third-party notices
 
