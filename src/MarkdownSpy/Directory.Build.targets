@@ -1,0 +1,6 @@
+<Project>
+	<ItemGroup>
+		<!-- This file is imported after the NuGet targets, so Visual Studio sees the WPF reference removed during evaluation. -->
+		<Reference Remove="@(Reference->WithMetadataValue('Filename', 'Microsoft.Web.WebView2.Wpf'))" />
+	</ItemGroup>
+</Project>
